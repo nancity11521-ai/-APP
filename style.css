@@ -2577,3 +2577,13 @@ input:checked + .toggle-slider:before {
 #btnDeleteCurrentProject[hidden] {
   display: none;
 }
+
+/* 3138 lamp coordinates are relative to the complete uploaded diagram. */
+.device-mockup--3138,
+.device-mockup--3138 .device-clean-img {
+  max-height: none;
+}
+.device-mockup--3138 .halo-core-ring {
+  -webkit-mask: radial-gradient(circle closest-side, transparent 79%, #fff 81% 98%, transparent 100%);
+  mask: radial-gradient(circle closest-side, transparent 79%, #fff 81% 98%, transparent 100%);
+}

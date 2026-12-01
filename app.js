@@ -2125,6 +2125,7 @@ function applyProjectLightConfig(projectId) {
     }
     const mockup = document.getElementById(`mockup_${s}`);
     if (mockup) {
+      mockup.classList.toggle('device-mockup--3138', /^(?:GQ)?3138$/i.test(String(projectId).trim()));
       mockup.style.transform = `scale(${scaleVal})`;
     }
   });

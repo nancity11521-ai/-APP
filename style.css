@@ -1390,19 +1390,27 @@ body {
   pointer-events: none;
 }
 
-/* 4 组四色律动扇形配色 (环与选中中心点) */
+/* 4 组四色律动扇形配色 (环与选中中心点；白色扇区补充 #a8afb9 内外细描边，避免与白底融合) */
 .four-disc-0 {
-  background: conic-gradient(#63f2ff 0deg 90deg, #ffffff 90deg 180deg, #fffd63 180deg 270deg, #ff69ef 270deg 360deg);
+  background:
+    conic-gradient(#63f2ff 0deg 90deg, transparent 90deg 180deg, #fffd63 180deg 270deg, #ff69ef 270deg 360deg),
+    radial-gradient(circle closest-side, transparent 0% 80%, #a8afb9 80.5% 86%, #f8fafc 86.5% 94%, #a8afb9 94.5% 100%);
 }
 .four-disc-0.active::before {
-  background: conic-gradient(#63f2ff 0deg 90deg, #ffffff 90deg 180deg, #fffd63 180deg 270deg, #ff69ef 270deg 360deg);
+  background:
+    conic-gradient(#63f2ff 0deg 90deg, transparent 90deg 180deg, #fffd63 180deg 270deg, #ff69ef 270deg 360deg),
+    radial-gradient(circle closest-side, #f8fafc 0% 84%, #a8afb9 86% 100%);
 }
 
 .four-disc-1 {
-  background: conic-gradient(#fffd63 0deg 90deg, #ffb063 90deg 180deg, #ffffff 180deg 270deg, #63f2ff 270deg 360deg);
+  background:
+    conic-gradient(#fffd63 0deg 90deg, #ffb063 90deg 180deg, transparent 180deg 270deg, #63f2ff 270deg 360deg),
+    radial-gradient(circle closest-side, transparent 0% 80%, #a8afb9 80.5% 86%, #f8fafc 86.5% 94%, #a8afb9 94.5% 100%);
 }
 .four-disc-1.active::before {
-  background: conic-gradient(#fffd63 0deg 90deg, #ffb063 90deg 180deg, #ffffff 180deg 270deg, #63f2ff 270deg 360deg);
+  background:
+    conic-gradient(#fffd63 0deg 90deg, #ffb063 90deg 180deg, transparent 180deg 270deg, #63f2ff 270deg 360deg),
+    radial-gradient(circle closest-side, #f8fafc 0% 84%, #a8afb9 86% 100%);
 }
 
 .four-disc-2 {

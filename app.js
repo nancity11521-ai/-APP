@@ -2634,7 +2634,10 @@ function autoDetectLightRegionForCurrent() {
 /**
  * 绑定示意图点击直接拾取发光中心点交互
  */
+let mockupClickCalibrationWired = false;
 function setupMockupClickCalibration() {
+  if (mockupClickCalibrationWired) return;
+  mockupClickCalibrationWired = true;
   const scenes = ['home', 'call', 'notification', 'charging', 'music', 'power'];
   scenes.forEach(s => {
     const mockup = document.getElementById(`mockup_${s}`);
@@ -3085,6 +3088,7 @@ function initProjectSystem() {
   refreshAllScenesUI();
   updateAllSceneCapsulesVisibility();
 }
+window.reloadFromProjectSync = initProjectSystem;
 
 let newProjectModalWired = false;
 function setupNewProjectModal() {

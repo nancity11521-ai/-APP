@@ -36,20 +36,29 @@ const projectSync = (() => {
     }
   }
 
-  async function request(path, method = 'GET', body) {
+  async function request(path, method = 'GET', body, timeoutMs) {
     const headers = {};
     if (body) headers['Content-Type'] = 'application/json';
     if (token && path !== '/published') headers.Authorization = 'Bearer ' + token;
-    const response = await fetch(endpoint + path, {
-      method, headers, body: body && JSON.stringify(body)
-    });
-    const result = await response.json();
-    if (!response.ok) {
-      const error = new Error(result.error || '同步暂时不可用');
-      error.status = response.status;
-      throw error;
+    const controller = timeoutMs && typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timerId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const response = await fetch(endpoint + path, {
+        method,
+        headers,
+        body: body && JSON.stringify(body),
+        signal: controller ? controller.signal : undefined
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        const error = new Error(result.error || '同步暂时不可用');
+        error.status = response.status;
+        throw error;
+      }
+      return result;
+    } finally {
+      if (timerId !== null) clearTimeout(timerId);
     }
-    return result;
   }
 
   async function save() {
@@ -97,14 +106,71 @@ const projectSync = (() => {
     updateSaveButton();
   }
 
+  async function sha256Hex(text) {
+    if (!globalThis.crypto?.subtle || typeof TextEncoder === 'undefined') return null;
+    const bytes = new TextEncoder().encode(text || '');
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function loadLocalPublishedSnapshot() {
+    const response = await fetch('./published-snapshot.json?v=20261210_intranet', { cache: 'no-cache' });
+    if (!response.ok) throw new Error('local snapshot unavailable');
+    return response.json();
+  }
+
   async function loadPublishedContent() {
     status('正在加载线上预览…');
+    let localDiagramsDigest = null;
+    let loadedLocal = false;
     try {
-      const published = await request('/published');
-      data = published.data;
-      status('已加载线上预览（登录后可编辑配置）');
-    } catch {
-      status('线上预览暂时不可用，当前显示默认内容');
+      const local = await loadLocalPublishedSnapshot();
+      if (local && local.data && Object.keys(local.data).length > 0) {
+        data = local.data;
+        localDiagramsDigest = local.diagramsDigest || null;
+        loadedLocal = true;
+        status('已加载最新配置（内外网通用）');
+      }
+    } catch {}
+
+    const refreshRemote = (async () => {
+      try {
+        const published = await request('/published', 'GET', undefined, 12000);
+        if (editable || !published?.data || Object.keys(published.data).length === 0) return;
+
+        let changed = !loadedLocal;
+        if (!changed) {
+          const nonDiagramKeys = [
+            'ambient_light_projects_list',
+            'ambient_light_project_configs',
+            'ambient_light_project_scenes',
+            'ambient_light_project_enabled_effects'
+          ];
+          changed = nonDiagramKeys.some(key => published.data[key] !== data[key]);
+          if (!changed) {
+            const remoteDigest = await sha256Hex(published.data.ambient_light_custom_diagrams || '{}');
+            if (!localDiagramsDigest || (remoteDigest && remoteDigest !== localDiagramsDigest)) {
+              changed = true;
+            }
+          }
+        }
+
+        if (changed) {
+          data = published.data;
+          if (initialized && typeof window.reloadFromProjectSync === 'function') {
+            window.reloadFromProjectSync();
+          }
+        }
+        status('已加载线上预览（登录后可编辑配置）');
+      } catch {
+        if (!loadedLocal) {
+          status('线上预览暂时不可用，当前显示默认内容');
+        }
+      }
+    })();
+
+    if (!loadedLocal) {
+      await refreshRemote;
     }
   }
 

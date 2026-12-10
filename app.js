@@ -1397,7 +1397,7 @@ function applySceneEffectToMockup(sceneId, effectName) {
   );
 
   const scData = state.scenes[sceneId];
-  if (!scData || !scData.enabled) {
+  if (!scData || !scData.enabled || (sceneId === 'home' && !isWithinActiveTime())) {
     mockup.classList.add('fx-off');
     return;
   }
@@ -1616,34 +1616,75 @@ function updateWheelThumb(boxId, colorHex) {
   }
 }
 
+function parseTimeToMinutes(timeStr) {
+  if (typeof timeStr !== 'string') return null;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(timeStr.trim());
+  if (!match) return null;
+  const hours = parseInt(match[1], 10);
+  const minutes = parseInt(match[2], 10);
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
+  return hours * 60 + minutes;
+}
+
+function isWithinActiveTime(now = new Date()) {
+  if (!state.schedule || state.schedule.mode === 'all_day') return true;
+  const startMin = parseTimeToMinutes(state.schedule.startTime);
+  const endMin = parseTimeToMinutes(state.schedule.endTime);
+  if (startMin === null || endMin === null || startMin === endMin) return true;
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  if (startMin < endMin) {
+    return nowMin >= startMin && nowMin <= endMin;
+  }
+  return nowMin >= startMin || nowMin <= endMin;
+}
+
+function isHomeControlsActive(now = new Date()) {
+  return !!state.scenes.home.enabled && isWithinActiveTime(now);
+}
+
+function syncHomeControlsState(now = new Date()) {
+  const masterEnabled = !!state.scenes.home.enabled;
+  const inActiveTime = isWithinActiveTime(now);
+  const controlsEnabled = masterEnabled && inActiveTime;
+
+  const viewHome = document.getElementById('view_home');
+  if (viewHome) {
+    viewHome.classList.toggle('master-off', !masterEnabled);
+    viewHome.classList.toggle('outside-active-time', masterEnabled && !inActiveTime);
+  }
+
+  const mockup = document.getElementById('mockup_home');
+  const mockupImg = mockup ? mockup.querySelector('.device-clean-img') : null;
+  if (mockup) {
+    if (!controlsEnabled) {
+      mockup.classList.add('fx-off');
+    } else {
+      const defaultHomeEffect = state.scenes.home.partyEnabled
+        ? (hasColorGradientRhythm(state.currentProject) ? 'color_rhythm' : 'four_color')
+        : 'breathing';
+      applySceneEffectToMockup('home', state.scenes.home.effect || defaultHomeEffect);
+    }
+  }
+  if (mockupImg) {
+    mockupImg.src = getProjectMockupSrc('home', !controlsEnabled);
+  }
+
+  const partySwitch = document.getElementById('switch_party');
+  if (partySwitch) partySwitch.disabled = !controlsEnabled;
+  const slider = document.getElementById('homeBrightnessSlider');
+  if (slider) slider.disabled = !controlsEnabled;
+  document.querySelectorAll('#masterControlledContent .brightness-card-section button').forEach(btn => {
+    btn.disabled = !controlsEnabled;
+  });
+}
+
 /**
  * 幻彩脉动总开关
  * 关闭时：示意图不亮（发光环熄灭 + 切换至未通电物理网罩），其他区域全部置灰并禁用操作
  */
 function toggleMasterPulse(checked) {
   state.scenes.home.enabled = checked;
-  const viewHome = document.getElementById('view_home');
-  const mockup = document.getElementById('mockup_home');
-  const mockupImg = mockup ? mockup.querySelector('.device-clean-img') : null;
-
-  if (viewHome) {
-    viewHome.classList.toggle('master-off', !checked);
-  }
-
-  if (mockup) {
-    mockup.classList.toggle('fx-off', !checked);
-  }
-
-  if (mockupImg) {
-    mockupImg.src = getProjectMockupSrc('home', !checked);
-  }
-
-  // 禁用/启用受控控件
-  const partySwitch = document.getElementById('switch_party');
-  if (partySwitch) partySwitch.disabled = !checked;
-  const slider = document.getElementById('homeBrightnessSlider');
-  if (slider) slider.disabled = !checked;
-  document.querySelectorAll('#masterControlledContent button').forEach(btn => btn.disabled = !checked);
+  syncHomeControlsState();
   saveCurrentProjectScenes();
 }
 
@@ -1656,10 +1697,10 @@ function handleActiveTimeRowClick() {
 }
 
 /**
- * 场景行点击拦截（总开关关闭时禁止进入）
+ * 场景行点击拦截（总开关关闭或不在启用时段内禁止进入）
  */
 function handleSceneRowClick(sceneId) {
-  if (!state.scenes.home.enabled) return;
+  if (!isHomeControlsActive()) return;
   navigateTo(sceneId);
 }
 
@@ -1667,6 +1708,7 @@ function handleSceneRowClick(sceneId) {
  * 派对模式开关
  */
 function togglePartyMode(checked) {
+  if (!isHomeControlsActive()) return;
   state.scenes.home.partyEnabled = checked;
   const partyEffect = hasColorGradientRhythm(state.currentProject) ? 'color_rhythm' : 'four_color';
   state.scenes.home.effect = checked ? partyEffect : 'breathing';
@@ -1740,6 +1782,7 @@ function toggleBatteryAdaptive(checked) {
  * 全局亮度调节（线条实时跟随 + 顶部灯光亮度和光晕毫秒级实时驱动）
  */
 function handleBrightnessInput(val) {
+  if (!isHomeControlsActive()) return;
   const num = parseFloat(val);
   state.globalBrightness = Math.round(num);
 
@@ -1757,6 +1800,7 @@ function handleBrightnessInput(val) {
  * 释放滑块时吸附到最近的 5 档档位 (20%, 40%, 60%, 80%, 100%)
  */
 function handleBrightnessChange(val) {
+  if (!isHomeControlsActive()) return;
   const num = parseFloat(val);
   const nearest = Math.max(20, Math.min(100, Math.round(num / 20) * 20));
 
@@ -1772,6 +1816,7 @@ function handleBrightnessChange(val) {
  * 档位设定（点击太阳图标或吸附归位）
  */
 function setBrightnessGear(val) {
+  if (!isHomeControlsActive()) return;
   const num = Math.max(20, Math.min(100, parseInt(val, 10)));
   state.globalBrightness = num;
 
@@ -1990,6 +2035,7 @@ function startRealtimeClock() {
     const h = String(now.getHours()).padStart(2, '0');
     const m = String(now.getMinutes()).padStart(2, '0');
     if (timeElem) timeElem.textContent = `${h}:${m}`;
+    syncHomeControlsState(now);
   };
   update();
   setInterval(update, 30000);
@@ -2025,6 +2071,7 @@ function setActiveTimeMode(mode) {
   }
 
   updateActiveTimeSummary();
+  syncHomeControlsState();
   saveCurrentProjectScenes();
 }
 
@@ -2057,6 +2104,7 @@ function updateScheduledTime(type, val) {
     if (txt) txt.textContent = val;
   }
   updateActiveTimeSummary();
+  syncHomeControlsState();
   saveCurrentProjectScenes();
 }
 
@@ -2749,6 +2797,7 @@ function refreshAllScenesUI() {
   updateProjectCategoryBadge(state.currentProject);
   updateAllSceneCapsulesVisibility();
   updateStatusChips();
+  syncHomeControlsState();
   if (isProjectEffectsModalOpen()) {
     renderProjectEffectsModal();
   }
@@ -3475,7 +3524,7 @@ function updateAllMockupImages() {
 
     let isOff = false;
     if (sceneId === 'home') {
-      isOff = !state.scenes.home.enabled;
+      isOff = !state.scenes.home.enabled || !isWithinActiveTime();
     } else {
       isOff = !state.scenes[sceneId]?.enabled;
     }

@@ -1440,6 +1440,16 @@ body {
   transition: opacity 0.25s ease, filter 0.25s ease;
 }
 
+/* 当当前时间不在启用时段内：除总开关与启用时段外，其余选项置灰并禁用交互 */
+#view_home.outside-active-time .brightness-card-section,
+#view_home.outside-active-time #card_scenes_list {
+  opacity: 0.36;
+  filter: grayscale(0.7);
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 0.25s ease, filter 0.25s ease;
+}
+
 #view_home.master-off #homeBrightnessSlider {
   cursor: not-allowed;
 }

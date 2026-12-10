@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>通知氛围灯效果设置 - 多语言交互原型 (DYNAMIC SOUND)</title>
-  <link rel="stylesheet" href="./style.css?v=20261201_3138_alignment">
+  <link rel="stylesheet" href="./style.css?v=20261210_project_categories">
 </head>
 <body>
   <a class="desktop-widget-entry" href="./desktop-widget/">幻彩脉动桌面小部件</a>
@@ -28,13 +28,22 @@
       <span class="desktop-tool-icon">📱</span>
       <label for="desktopProjectSelect" data-i18n="project_label">项目 / Project:</label>
       <select id="desktopProjectSelect" onchange="handleProjectDropdownChange(this.value)">
-        <option value="GQ5023" selected>GQ5023</option>
-        <option value="3137">3137</option>
-        <option value="GQ3135">GQ3135</option>
-        <option value="GQ3136">GQ3136</option>
-        <option value="__upload__">📁 更换示意图...</option>
-        <option value="__new_project__">➕ 新增项目型号...</option>
+        <optgroup label="有彩色渐变律动">
+          <option value="GQ5023" selected>GQ5023</option>
+          <option value="GQ3135">GQ3135</option>
+          <option value="GQ3136">GQ3136</option>
+          <option value="GQ6020">GQ6020</option>
+        </optgroup>
+        <optgroup label="无彩色渐变律动">
+          <option value="3137">3137</option>
+          <option value="GQ3138">GQ3138</option>
+        </optgroup>
+        <optgroup label="项目管理">
+          <option value="__upload__">📁 更换示意图...</option>
+          <option value="__new_project__">➕ 新增项目型号...</option>
+        </optgroup>
       </select>
+      <span class="project-category-badge is-color-gradient" id="projectCategoryBadge" data-category="color_gradient">有彩色渐变律动</span>
       <button type="button" class="btn-adjust-light btn-project-effects" id="btnToggleProjectEffects" onclick="toggleProjectEffectsModal()" title="模式灯效选择与确认">
         <span>⚡</span>
         <span class="btn-adjust-text" data-i18n="project_effects_btn">模式灯效</span>
@@ -1189,7 +1198,23 @@
       <button type="submit">登录</button>
     </form>
   </dialog>
+  <dialog id="newProjectModal" aria-labelledby="newProjectModalTitle">
+    <form id="newProjectForm">
+      <h2 id="newProjectModalTitle">新增项目型号</h2>
+      <label for="newProjectNameInput">项目型号名称</label>
+      <input id="newProjectNameInput" name="projectName" type="text" placeholder="如 GQ5024" required autocomplete="off">
+      <label for="newProjectCategorySelect">项目分类</label>
+      <select id="newProjectCategorySelect" name="category">
+        <option value="color_gradient">有彩色渐变律动</option>
+        <option value="no_color_gradient">无彩色渐变律动</option>
+      </select>
+      <div class="new-project-actions">
+        <button type="button" id="btnCancelNewProject">取消</button>
+        <button type="submit">创建</button>
+      </div>
+    </form>
+  </dialog>
   <script src="./project-sync.js?v=8"></script>
-  <script src="./app.js?v=20261210_screen_off_notif"></script>
+  <script src="./app.js?v=20261210_project_categories"></script>
 </body>
 </html>

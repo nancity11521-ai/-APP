@@ -551,7 +551,7 @@ const DEFAULT_PROJECT_SCENES = {
     home: {
       enabled: true,
       partyEnabled: true,
-      effect: 'color_rhythm',
+      effect: 'four_color',
       color: '#00a838'
     },
     call: {
@@ -579,7 +579,7 @@ const DEFAULT_PROJECT_SCENES = {
     },
     music: {
       enabled: true,
-      effect: 'color_rhythm',
+      effect: 'breathing',
       color: '#00e600',
       colorKey: 'color_grass_green',
       fourColorPalette: 3
@@ -694,8 +694,51 @@ function normalizeProjectId(projectId) {
   if (upper === 'GQ3135' || upper === '3135') return 'GQ3135';
   if (upper === 'GQ3136' || upper === '3136') return 'GQ3136';
   if (upper === 'GQ3137' || upper === '3137') return '3137';
+  if (upper === 'GQ3138' || upper === '3138') return 'GQ3138';
+  if (upper === 'GQ6020' || upper === '6020') return 'GQ6020';
   if (upper === 'GQ5023' || upper === '5023') return 'GQ5023';
   return str;
+}
+
+const PROJECT_CATEGORY_COLOR_GRADIENT = 'color_gradient';
+const PROJECT_CATEGORY_NO_COLOR_GRADIENT = 'no_color_gradient';
+
+function isDefaultNoColorGradientProject(projectId) {
+  return /^(?:GQ)?(?:3137|3138)$/i.test(String(projectId || '').trim());
+}
+
+function getProjectCategory(projectId = state.currentProject) {
+  const normId = normalizeProjectId(projectId);
+  const map = state.projectEnabledEffects?.[normId] || state.projectEnabledEffects?.[projectId];
+  if (map?.category === PROJECT_CATEGORY_COLOR_GRADIENT || map?.category === PROJECT_CATEGORY_NO_COLOR_GRADIENT) {
+    return map.category;
+  }
+  return isDefaultNoColorGradientProject(projectId)
+    ? PROJECT_CATEGORY_NO_COLOR_GRADIENT
+    : PROJECT_CATEGORY_COLOR_GRADIENT;
+}
+
+function hasColorGradientRhythm(projectId = state.currentProject) {
+  return getProjectCategory(projectId) === PROJECT_CATEGORY_COLOR_GRADIENT;
+}
+
+function getProjectCategoryLabel(category, lang = state.lang) {
+  const isZh = lang === 'zh-CN';
+  if (category === PROJECT_CATEGORY_NO_COLOR_GRADIENT) {
+    return isZh ? '无彩色渐变律动' : 'Without Color Gradient Rhythm';
+  }
+  return isZh ? '有彩色渐变律动' : 'With Color Gradient Rhythm';
+}
+
+function updateProjectCategoryBadge(projectId = state.currentProject) {
+  const badge = document.getElementById('projectCategoryBadge');
+  if (!badge) return;
+  const category = getProjectCategory(projectId);
+  const isColor = category === PROJECT_CATEGORY_COLOR_GRADIENT;
+  badge.dataset.category = category;
+  badge.classList.toggle('is-color-gradient', isColor);
+  badge.classList.toggle('is-no-color-gradient', !isColor);
+  badge.textContent = getProjectCategoryLabel(category);
 }
 
 // 默认机型灯位与尺寸配置表 (支持多项目独立配置、自动识别与持久化)
@@ -1016,11 +1059,25 @@ const REPLACED_COLOR_PRESETS = {
   '#b6c3d5': '#d8ecfe'
 };
 
-function getVisibleColorPresets(enabledMap) {
-  if (!Array.isArray(enabledMap.colorPresets)) return PROJECT_COLOR_PRESETS.map(([id]) => id);
-  // Lists saved before white was introduced still show the new preset by default.
-  const visible = enabledMap.colorPresets.map(id => REPLACED_COLOR_PRESETS[id] || id);
-  return enabledMap.colorPresetsVersion === 2 ? visible : [...visible, '#ffffff'];
+function getVisibleColorPresets(enabledMap, projectId = state.currentProject) {
+  let list;
+  if (!Array.isArray(enabledMap.colorPresets)) {
+    list = PROJECT_COLOR_PRESETS.map(([id]) => id);
+  } else {
+    // Lists saved before white was introduced still show the new preset by default.
+    const visible = enabledMap.colorPresets.map(id => REPLACED_COLOR_PRESETS[id] || id);
+    list = enabledMap.colorPresetsVersion === 2 ? visible : [...visible, '#ffffff'];
+  }
+  return hasColorGradientRhythm(projectId)
+    ? list
+    : list.filter(id => id !== 'color_rhythm');
+}
+
+function getSceneCandidateEffects(sceneId, projectId = state.currentProject) {
+  const candidates = SCENE_ALL_CANDIDATE_EFFECTS[sceneId] || [];
+  return hasColorGradientRhythm(projectId)
+    ? candidates
+    : candidates.filter(eff => eff !== 'color_rhythm');
 }
 
 function updateProjectColorVisibility(enabledMap) {
@@ -1062,10 +1119,80 @@ function getProjectEnabledEffects(projectId) {
   if (state.projectEnabledEffects[projectId]) {
     return state.projectEnabledEffects[projectId];
   }
-  // 默认全选所有候选灯效
+  // 默认全选所有候选灯效（无彩色渐变律动项目默认排除 color_rhythm）
+  const category = getProjectCategory(projectId);
   const defaults = JSON.parse(JSON.stringify(SCENE_ALL_CANDIDATE_EFFECTS));
+  defaults.category = category;
+  if (category === PROJECT_CATEGORY_NO_COLOR_GRADIENT) {
+    defaults.music = defaults.music.filter(eff => eff !== 'color_rhythm');
+    defaults.colorPresets = PROJECT_COLOR_PRESETS.map(([id]) => id).filter(id => id !== 'color_rhythm');
+    defaults.colorPresetsVersion = 2;
+  }
   state.projectEnabledEffects[normId] = defaults;
   return defaults;
+}
+
+function setProjectCategory(projectId, category) {
+  if (category !== PROJECT_CATEGORY_COLOR_GRADIENT && category !== PROJECT_CATEGORY_NO_COLOR_GRADIENT) {
+    return;
+  }
+  const normId = normalizeProjectId(projectId);
+  const enabledMap = getProjectEnabledEffects(projectId);
+  enabledMap.category = category;
+
+  if (category === PROJECT_CATEGORY_NO_COLOR_GRADIENT) {
+    if (Array.isArray(enabledMap.music)) {
+      enabledMap.music = enabledMap.music.filter(eff => eff !== 'color_rhythm');
+      if (enabledMap.music.length === 0) enabledMap.music = ['breathing', 'rhythm'];
+    }
+    if (Array.isArray(enabledMap.colorPresets)) {
+      enabledMap.colorPresets = getVisibleColorPresets(enabledMap, projectId).filter(id => id !== 'color_rhythm');
+      enabledMap.colorPresetsVersion = 2;
+    }
+
+    if (normalizeProjectId(state.currentProject) === normId) {
+      if (state.scenes.home?.effect === 'color_rhythm') {
+        state.scenes.home.effect = state.scenes.home.partyEnabled ? 'four_color' : 'breathing';
+      }
+      ['call', 'notification', 'charging', 'music', 'power'].forEach(scId => {
+        const scData = state.scenes[scId];
+        if (!scData) return;
+        if (scData.lightPalette === 'color_rhythm') delete scData.lightPalette;
+        if (scData.effect === 'color_rhythm') {
+          const allowed = (enabledMap[scId] || getSceneCandidateEffects(scId, projectId)).filter(eff => eff !== 'color_rhythm');
+          scData.effect = allowed[0] || 'breathing';
+        }
+      });
+      saveCurrentProjectScenes();
+    }
+  } else {
+    const musicList = Array.isArray(enabledMap.music) ? enabledMap.music : [...SCENE_ALL_CANDIDATE_EFFECTS.music];
+    if (!musicList.includes('color_rhythm')) {
+      musicList.push('color_rhythm');
+      const order = SCENE_ALL_CANDIDATE_EFFECTS.music;
+      musicList.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    }
+    enabledMap.music = musicList;
+    if (Array.isArray(enabledMap.colorPresets) && !enabledMap.colorPresets.includes('color_rhythm')) {
+      enabledMap.colorPresets = getVisibleColorPresets(enabledMap, projectId);
+      if (!enabledMap.colorPresets.includes('color_rhythm')) {
+        enabledMap.colorPresets.push('color_rhythm');
+      }
+      enabledMap.colorPresetsVersion = 2;
+    }
+  }
+
+  saveProjectEnabledEffects(projectId, enabledMap);
+  renderProjectOptions();
+  updateProjectCategoryBadge(state.currentProject);
+  refreshAllScenesUI();
+  updateAllSceneCapsulesVisibility();
+  if (isProjectEffectsModalOpen()) {
+    renderProjectEffectsModal();
+  }
+  const isZh = state.lang === 'zh-CN';
+  const catLabel = getProjectCategoryLabel(category);
+  showUploadToast(isZh ? `已将 [${state.currentProject}] 归类为：${catLabel}` : `Set [${state.currentProject}] category: ${catLabel}`);
 }
 
 /**
@@ -1145,7 +1272,13 @@ function updateAllSceneCapsulesVisibility() {
     const track = document.getElementById(`capsulesTrack_${sceneId}`);
     if (!track) return;
 
-    const allowed = enabledMap[sceneId] || SCENE_ALL_CANDIDATE_EFFECTS[sceneId] || [];
+    const rawAllowed = enabledMap[sceneId] || SCENE_ALL_CANDIDATE_EFFECTS[sceneId] || [];
+    let allowed = hasColorGradientRhythm(project)
+      ? rawAllowed
+      : rawAllowed.filter(eff => eff !== 'color_rhythm');
+    if (allowed.length === 0) {
+      allowed = getSceneCandidateEffects(sceneId, project);
+    }
     const buttons = track.querySelectorAll('.capsule-btn');
 
     buttons.forEach(btn => {
@@ -1161,6 +1294,8 @@ function updateAllSceneCapsulesVisibility() {
       curEffect = allowed[0];
       state.scenes[sceneId].effect = curEffect;
       applySceneEffectToMockup(sceneId, curEffect);
+      if (sceneId === 'music') updateMusicColorModules(curEffect);
+      syncSceneColorPresets(sceneId);
     }
 
     // 保持高亮态与提示文字一致
@@ -1182,6 +1317,9 @@ function updateAllSceneCapsulesVisibility() {
 function selectSceneEffect(sceneId, effectName, fromModal = false) {
   const scData = state.scenes[sceneId];
   if (!scData || !scData.enabled) return;
+  if (!hasColorGradientRhythm(state.currentProject) && effectName === 'color_rhythm') {
+    return;
+  }
 
   const enabledMap = getProjectEnabledEffects(state.currentProject);
   const allowed = enabledMap[sceneId] || SCENE_ALL_CANDIDATE_EFFECTS[sceneId];
@@ -1264,8 +1402,16 @@ function applySceneEffectToMockup(sceneId, effectName) {
     return;
   }
 
-  mockup.dataset.lightPalette = isCapsuleLightProject(state.currentProject) ? scData.lightPalette || '' : '';
-  mockup.classList.add(`fx-${effectName}`);
+  let resolvedEffect = effectName;
+  if (!hasColorGradientRhythm(state.currentProject) && resolvedEffect === 'color_rhythm') {
+    resolvedEffect = (sceneId === 'home' && state.scenes.home?.partyEnabled) ? 'four_color' : 'breathing';
+  }
+
+  const resolvedPalette = isCapsuleLightProject(state.currentProject) ? scData.lightPalette || '' : '';
+  mockup.dataset.lightPalette = (!hasColorGradientRhythm(state.currentProject) && resolvedPalette === 'color_rhythm')
+    ? ''
+    : resolvedPalette;
+  mockup.classList.add(`fx-${resolvedEffect}`);
 }
 
 /**
@@ -1288,6 +1434,7 @@ function syncSceneColorPresets(sceneId) {
 function selectSceneColorRing(sceneId, ringType, subKey = 'main') {
   const scene = state.scenes[sceneId];
   if (!scene?.enabled) return;
+  if (ringType === 'rainbow' && !hasColorGradientRhythm(state.currentProject)) return;
   const effect = ringType === 'rainbow' ? 'color_rhythm' : 'four_color';
 
   if (isCapsuleLightProject(state.currentProject) && sceneId !== 'music') {
@@ -1521,16 +1668,9 @@ function handleSceneRowClick(sceneId) {
  */
 function togglePartyMode(checked) {
   state.scenes.home.partyEnabled = checked;
-  const mockup = document.getElementById('mockup_home');
-  if (mockup) {
-    if (checked) {
-      mockup.classList.remove('fx-off');
-      mockup.classList.add('fx-color_rhythm');
-    } else {
-      mockup.classList.remove('fx-color_rhythm');
-      mockup.classList.add('fx-breathing');
-    }
-  }
+  const partyEffect = hasColorGradientRhythm(state.currentProject) ? 'color_rhythm' : 'four_color';
+  state.scenes.home.effect = checked ? partyEffect : 'breathing';
+  applySceneEffectToMockup('home', state.scenes.home.effect);
   saveCurrentProjectScenes();
 }
 
@@ -1785,6 +1925,7 @@ function updateLanguageDisplay() {
 
   updateStatusChips();
   renderProjectOptions();
+  updateProjectCategoryBadge(state.currentProject);
   updateAllSceneCapsulesVisibility();
   if (isProjectEffectsModalOpen()) {
     renderProjectEffectsModal();
@@ -2587,17 +2728,27 @@ function refreshAllScenesUI() {
   });
 
   // 主页动效与颜色
+  const partySw = document.getElementById('switch_party');
+  if (partySw) partySw.checked = !!state.scenes.home.partyEnabled;
+  const defaultHomeEffect = state.scenes.home.partyEnabled
+    ? (hasColorGradientRhythm(state.currentProject) ? 'color_rhythm' : 'four_color')
+    : 'breathing';
+  if (!hasColorGradientRhythm(state.currentProject) && state.scenes.home.effect === 'color_rhythm') {
+    state.scenes.home.effect = defaultHomeEffect;
+  }
   if (state.currentPage === 'home') {
-    applySceneEffectToMockup('home', state.scenes.home.effect || 'color_rhythm');
+    const homeEffect = state.scenes.home.effect || defaultHomeEffect;
+    applySceneEffectToMockup('home', homeEffect);
     if (state.scenes.home.color) applyHaloColor(state.scenes.home.color);
   } else if (state.scenes[state.currentPage]) {
     applySceneEffectToMockup(state.currentPage, state.scenes[state.currentPage].effect);
     if (state.scenes[state.currentPage].color) applyHaloColor(state.scenes[state.currentPage].color);
   }
 
-  updateStatusChips();
   renderProjectOptions();
+  updateProjectCategoryBadge(state.currentProject);
   updateAllSceneCapsulesVisibility();
+  updateStatusChips();
   if (isProjectEffectsModalOpen()) {
     renderProjectEffectsModal();
   }
@@ -2649,7 +2800,35 @@ function renderProjectEffectsModal() {
   ];
 
   const enabledMap = getProjectEnabledEffects(state.currentProject);
+  const currentCategory = getProjectCategory(state.currentProject);
+  const allowColorGradient = currentCategory === PROJECT_CATEGORY_COLOR_GRADIENT;
   container.innerHTML = '';
+
+  const categoryCard = document.createElement('div');
+  categoryCard.className = 'effect-mode-card';
+  const categoryHeader = document.createElement('div');
+  categoryHeader.className = 'effect-mode-header';
+  categoryHeader.innerHTML = `
+    <div class="effect-mode-title">
+      <span>🏷️</span>
+      <span>${state.lang === 'zh-CN' ? '项目分类' : 'Project Category'}</span>
+    </div>
+    <span class="effect-mode-current-tag">${getProjectCategoryLabel(currentCategory)}</span>
+  `;
+  const categoryChips = document.createElement('div');
+  categoryChips.className = 'mode-chips-group';
+  [PROJECT_CATEGORY_COLOR_GRADIENT, PROJECT_CATEGORY_NO_COLOR_GRADIENT].forEach(cat => {
+    const selected = currentCategory === cat;
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'mode-chip-btn' + (selected ? ' active' : '');
+    chip.setAttribute('aria-pressed', String(selected));
+    chip.textContent = `${selected ? '✓ ' : ''}${getProjectCategoryLabel(cat)}`;
+    chip.onclick = () => setProjectCategory(state.currentProject, cat);
+    categoryChips.appendChild(chip);
+  });
+  categoryCard.append(categoryHeader, categoryChips);
+  container.appendChild(categoryCard);
 
   const paletteCard = document.createElement('div');
   paletteCard.className = 'effect-mode-card';
@@ -2658,8 +2837,8 @@ function renderProjectEffectsModal() {
   paletteTitle.textContent = state.lang === 'zh-CN' ? '页面显示的颜色' : 'Visible color presets';
   const paletteChips = document.createElement('div');
   paletteChips.className = 'mode-chips-group';
-  const visible = new Set(getVisibleColorPresets(enabledMap));
-  PROJECT_COLOR_PRESETS.forEach(([id, labelKey]) => {
+  const visible = new Set(getVisibleColorPresets(enabledMap, state.currentProject));
+  PROJECT_COLOR_PRESETS.filter(([id]) => allowColorGradient || id !== 'color_rhythm').forEach(([id, labelKey]) => {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'mode-chip-btn';
@@ -2685,8 +2864,9 @@ function renderProjectEffectsModal() {
   container.appendChild(paletteCard);
 
   modes.forEach(m => {
-    const selectedList = enabledMap[m.id] || SCENE_ALL_CANDIDATE_EFFECTS[m.id] || [];
-    const allCandidates = SCENE_ALL_CANDIDATE_EFFECTS[m.id] || ['breathing', 'pulsing'];
+    const allCandidates = getSceneCandidateEffects(m.id, state.currentProject);
+    const rawSelected = enabledMap[m.id] || allCandidates;
+    const selectedList = rawSelected.filter(eff => allCandidates.includes(eff));
 
     // 标签文字：全部启用或已选项详情
     let tagText = '';
@@ -2845,14 +3025,84 @@ function initProjectSystem() {
 
   ensureAllProjectsHaveScenes();
   loadCurrentProjectScenes();
+  setupNewProjectModal();
 
   renderProjectOptions();
+  updateProjectCategoryBadge(state.currentProject);
   updateResetDiagramButtonVisibility();
   applyProjectLightConfig(state.currentProject);
   updateAllMockupImages();
   setupMockupClickCalibration();
   refreshAllScenesUI();
   updateAllSceneCapsulesVisibility();
+}
+
+let newProjectModalWired = false;
+function setupNewProjectModal() {
+  if (newProjectModalWired) return;
+  const modal = document.getElementById('newProjectModal');
+  const form = document.getElementById('newProjectForm');
+  const nameInput = document.getElementById('newProjectNameInput');
+  const categorySelect = document.getElementById('newProjectCategorySelect');
+  const cancelBtn = document.getElementById('btnCancelNewProject');
+  if (!modal || !form || !nameInput || !categorySelect || !cancelBtn) return;
+
+  newProjectModalWired = true;
+  cancelBtn.addEventListener('click', () => modal.close());
+  modal.addEventListener('click', event => {
+    if (event.target === modal) modal.close();
+  });
+  nameInput.addEventListener('input', () => {
+    if (isDefaultNoColorGradientProject(nameInput.value)) {
+      categorySelect.value = PROJECT_CATEGORY_NO_COLOR_GRADIENT;
+    }
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const projectName = nameInput.value.trim();
+    if (!projectName) return;
+    const category = categorySelect.value;
+    modal.close();
+    addNewProject(projectName, category);
+  });
+}
+
+function openNewProjectModal() {
+  setupNewProjectModal();
+  const modal = document.getElementById('newProjectModal');
+  const form = document.getElementById('newProjectForm');
+  const nameInput = document.getElementById('newProjectNameInput');
+  const categorySelect = document.getElementById('newProjectCategorySelect');
+  const isZh = state.lang === 'zh-CN';
+
+  if (!modal || !form || !nameInput || !categorySelect) {
+    const newName = prompt(isZh ? '请输入新项目型号名称 (如 GQ5024):' : 'Enter new project model name (e.g. GQ5024):', '');
+    if (newName && newName.trim()) {
+      addNewProject(newName.trim());
+    }
+    return;
+  }
+
+  form.reset();
+  const titleElem = document.getElementById('newProjectModalTitle');
+  if (titleElem) titleElem.textContent = isZh ? '新增项目型号' : 'New Project';
+  const nameLabel = form.querySelector('label[for="newProjectNameInput"]');
+  if (nameLabel) nameLabel.textContent = isZh ? '项目型号名称' : 'Project Name';
+  nameInput.placeholder = isZh ? '如 GQ5024' : 'e.g. GQ5024';
+  const catLabel = form.querySelector('label[for="newProjectCategorySelect"]');
+  if (catLabel) catLabel.textContent = isZh ? '项目分类' : 'Category';
+  const optWith = categorySelect.querySelector(`option[value="${PROJECT_CATEGORY_COLOR_GRADIENT}"]`);
+  const optWithout = categorySelect.querySelector(`option[value="${PROJECT_CATEGORY_NO_COLOR_GRADIENT}"]`);
+  if (optWith) optWith.textContent = getProjectCategoryLabel(PROJECT_CATEGORY_COLOR_GRADIENT);
+  if (optWithout) optWithout.textContent = getProjectCategoryLabel(PROJECT_CATEGORY_NO_COLOR_GRADIENT);
+  const cancelBtn = document.getElementById('btnCancelNewProject');
+  if (cancelBtn) cancelBtn.textContent = isZh ? '取消' : 'Cancel';
+  const submitBtn = form.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.textContent = isZh ? '创建' : 'Create';
+
+  categorySelect.value = PROJECT_CATEGORY_COLOR_GRADIENT;
+  modal.showModal();
+  requestAnimationFrame(() => nameInput.focus());
 }
 
 /**
@@ -2863,34 +3113,55 @@ function renderProjectOptions() {
   if (!select) return;
   const currentVal = state.currentProject;
   const isZh = state.lang === 'zh-CN';
+  const canEdit = typeof projectSync !== 'undefined' && projectSync.canEdit();
   select.innerHTML = '';
+
+  const groupWithColor = document.createElement('optgroup');
+  groupWithColor.label = getProjectCategoryLabel(PROJECT_CATEGORY_COLOR_GRADIENT);
+
+  const groupWithoutColor = document.createElement('optgroup');
+  groupWithoutColor.label = getProjectCategoryLabel(PROJECT_CATEGORY_NO_COLOR_GRADIENT);
 
   state.projects.forEach(p => {
     const opt = document.createElement('option');
     opt.value = p;
     opt.textContent = p;
-    select.appendChild(opt);
+    if (getProjectCategory(p) === PROJECT_CATEGORY_NO_COLOR_GRADIENT) {
+      groupWithoutColor.appendChild(opt);
+    } else {
+      groupWithColor.appendChild(opt);
+    }
   });
+
+  if (groupWithColor.children.length > 0) select.appendChild(groupWithColor);
+  if (groupWithoutColor.children.length > 0) select.appendChild(groupWithoutColor);
+
+  const groupActions = document.createElement('optgroup');
+  groupActions.label = isZh ? '项目管理' : 'Project Management';
 
   const optUpload = document.createElement('option');
   optUpload.value = '__upload__';
   optUpload.textContent = isZh ? '📁 更换示意图...' : '📁 Change Diagram...';
-  select.appendChild(optUpload);
+  optUpload.disabled = !canEdit;
+  groupActions.appendChild(optUpload);
 
   const optNew = document.createElement('option');
   optNew.value = '__new_project__';
   optNew.textContent = isZh ? '➕ 新增项目型号...' : '➕ New Project...';
-  select.appendChild(optNew);
+  optNew.disabled = !canEdit;
+  groupActions.appendChild(optNew);
 
-  if (projectSync.canEdit()) {
+  if (canEdit) {
     const optDelete = document.createElement('option');
     optDelete.value = '__delete_project__';
     optDelete.textContent = isZh ? '🗑️ 删除当前项目...' : '🗑️ Delete Current Project...';
     optDelete.style.color = '#ef4444';
-    select.appendChild(optDelete);
+    groupActions.appendChild(optDelete);
   }
 
+  select.appendChild(groupActions);
   select.value = currentVal;
+  updateProjectCategoryBadge(currentVal);
 }
 
 /**
@@ -2906,11 +3177,7 @@ function handleProjectDropdownChange(val) {
   }
   if (val === '__new_project__') {
     if (select) select.value = state.currentProject;
-    const isZh = state.lang === 'zh-CN';
-    const newName = prompt(isZh ? '请输入新项目型号名称 (如 GQ5024):' : 'Enter new project model name (e.g. GQ5024):', '');
-    if (newName && newName.trim()) {
-      addNewProject(newName.trim());
-    }
+    openNewProjectModal();
     return;
   }
   if (val === '__delete_project__') {
@@ -3020,7 +3287,12 @@ function switchProject(projectId) {
 /**
  * 新增项目型号
  */
-function addNewProject(projectName) {
+function addNewProject(projectName, category) {
+  const norm = normalizeProjectId(projectName);
+  const targetCategory = (category === PROJECT_CATEGORY_COLOR_GRADIENT || category === PROJECT_CATEGORY_NO_COLOR_GRADIENT)
+    ? category
+    : (isDefaultNoColorGradientProject(projectName) ? PROJECT_CATEGORY_NO_COLOR_GRADIENT : PROJECT_CATEGORY_COLOR_GRADIENT);
+
   if (!state.projects.includes(projectName)) {
     state.projects.push(projectName);
     try {
@@ -3028,11 +3300,29 @@ function addNewProject(projectName) {
     } catch (e) {
       console.warn('Failed to save project list', e);
     }
+
+    const enabledMap = JSON.parse(JSON.stringify(SCENE_ALL_CANDIDATE_EFFECTS));
+    enabledMap.category = targetCategory;
+    if (targetCategory === PROJECT_CATEGORY_NO_COLOR_GRADIENT) {
+      enabledMap.music = enabledMap.music.filter(eff => eff !== 'color_rhythm');
+      enabledMap.colorPresets = PROJECT_COLOR_PRESETS.map(([id]) => id).filter(id => id !== 'color_rhythm');
+      enabledMap.colorPresetsVersion = 2;
+    }
+    saveProjectEnabledEffects(norm, enabledMap);
+
     // 为新项目初始化独立的模式灯效配置
     if (!state.projectScenes[projectName]) {
-      const norm = normalizeProjectId(projectName);
       const defScenes = DEFAULT_PROJECT_SCENES[norm] || DEFAULT_PROJECT_SCENES[projectName] || DEFAULT_PROJECT_SCENES['GQ5023'];
-      state.projectScenes[projectName] = JSON.parse(JSON.stringify(defScenes));
+      const clonedScenes = JSON.parse(JSON.stringify(defScenes));
+      if (targetCategory === PROJECT_CATEGORY_NO_COLOR_GRADIENT) {
+        if (clonedScenes.home?.effect === 'color_rhythm') {
+          clonedScenes.home.effect = clonedScenes.home.partyEnabled ? 'four_color' : 'breathing';
+        }
+        if (clonedScenes.music?.effect === 'color_rhythm') {
+          clonedScenes.music.effect = 'breathing';
+        }
+      }
+      state.projectScenes[projectName] = clonedScenes;
       try {
         projectSync.setItem('ambient_light_project_scenes', JSON.stringify(state.projectScenes));
       } catch (e) {}

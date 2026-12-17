@@ -51,6 +51,9 @@ const I18N_LOCALES = {
     apps_notification_subtitle: '收到通知时氛围灯将闪烁提示',
     apps_music_title: '生效的应用 (音乐)',
     apps_music_subtitle: '播放音乐时氛围灯将跟随节奏律动',
+    apps_other_title: '其他',
+    apps_other_subtitle: '开启后可选择手机中已下载的其他应用',
+    apps_installed_section: '手机中已下载的应用',
     battery_adaptive: '根据电池电量变化',
     in_call_breathing: '通话中呼吸',
     page_active_time: '启用时段',
@@ -124,6 +127,9 @@ const I18N_LOCALES = {
     apps_notification_subtitle: 'Ambient light flashes when notifications arrive',
     apps_music_title: 'Active Apps (Music)',
     apps_music_subtitle: 'Ambient light pulses with music playback',
+    apps_other_title: 'Other',
+    apps_other_subtitle: 'Enable to choose other downloaded apps on your phone',
+    apps_installed_section: 'Downloaded Apps on Phone',
     battery_adaptive: 'Adaptive to Battery Level',
     in_call_breathing: 'Breathe During Call',
     page_active_time: 'Active Schedule',
@@ -197,6 +203,9 @@ const I18N_LOCALES = {
     apps_notification_subtitle: 'Umgebungslicht blinkt bei Benachrichtigungen',
     apps_music_title: 'Aktive Apps (Musik)',
     apps_music_subtitle: 'Umgebungslicht pulsiert zur Musik',
+    apps_other_title: 'Sonstige',
+    apps_other_subtitle: 'Aktivieren, um weitere installierte Apps auszuwählen',
+    apps_installed_section: 'Heruntergeladene Apps',
     battery_adaptive: 'Akkustand-abhängig',
     in_call_breathing: 'Atmen während Anruf',
     page_active_time: 'Aktivierungszeitraum',
@@ -267,6 +276,9 @@ const I18N_LOCALES = {
     apps_notification_subtitle: 'La luz ambiental parpadea al recibir notificaciones',
     apps_music_title: 'Apps activas (Música)',
     apps_music_subtitle: 'La luz ambiental pulsa con el ritmo de la música',
+    apps_other_title: 'Otros',
+    apps_other_subtitle: 'Activa para elegir otras apps descargadas en el teléfono',
+    apps_installed_section: 'Apps descargadas en el teléfono',
     battery_adaptive: 'Cambiar según nivel de batería',
     in_call_breathing: 'Respiración en llamada',
     page_active_time: 'Horario de activación',
@@ -337,6 +349,9 @@ const I18N_LOCALES = {
     apps_notification_subtitle: 'Подсветка мигает при получении уведомлений',
     apps_music_title: 'Активные приложения (Музыка)',
     apps_music_subtitle: 'Подсветка пульсирует в такт музыке',
+    apps_other_title: 'Другие',
+    apps_other_subtitle: 'Включите, чтобы выбрать другие установленные приложения',
+    apps_installed_section: 'Установленные приложения',
     battery_adaptive: 'Изменение по уровню заряда',
     in_call_breathing: 'Дыхание во время вызова',
     page_active_time: 'Период активности',
@@ -407,6 +422,9 @@ const I18N_LOCALES = {
     apps_notification_subtitle: 'La lumière clignote lors de la réception de notifications',
     apps_music_title: 'Applications actives (Musique)',
     apps_music_subtitle: 'La lumière pulse au rythme de la musique',
+    apps_other_title: 'Autres',
+    apps_other_subtitle: 'Activez pour choisir d’autres applications téléchargées',
+    apps_installed_section: 'Applications téléchargées',
     battery_adaptive: 'Adapter selon niveau de batterie',
     in_call_breathing: 'Respiration pendant l’appel',
     page_active_time: "Période d'activation",
@@ -477,6 +495,9 @@ const I18N_LOCALES = {
     apps_notification_subtitle: '通知受信時にアンビエントライトが点滅します',
     apps_music_title: '有効なアプリ (音楽)',
     apps_music_subtitle: '音楽再生時にリズムに合わせてライトが変化します',
+    apps_other_title: 'その他',
+    apps_other_subtitle: 'オンにすると端末にダウンロード済みの他アプリを選択できます',
+    apps_installed_section: 'ダウンロード済みアプリ',
     battery_adaptive: 'バッテリー残量に連動',
     in_call_breathing: '通話中呼吸',
     page_active_time: '有効時間帯',
@@ -810,7 +831,7 @@ const state = {
   },
   effectiveApps: {
     notification: { all: true, items: {} },
-    music: { all: true, items: {} }
+    music: { all: true, items: {}, otherEnabled: false, otherItems: {} }
   }
 };
 
@@ -832,6 +853,17 @@ const MUSIC_APPS = [
   { id: 'kuwo_music', name: '酷我音乐', badge: '我', color: '#ff7200' },
   { id: 'apple_music', name: 'Apple Music', badge: '♫', color: '#fc3c44' },
   { id: 'spotify', name: 'Spotify', badge: '◉', color: '#1db954' }
+];
+
+const MUSIC_OTHER_INSTALLED_APPS = [
+  { id: 'bilibili', name: '哔哩哔哩', badge: 'B', color: '#fb7299' },
+  { id: 'douyin', name: '抖音', badge: '抖', color: '#161823' },
+  { id: 'ximalaya', name: '喜马拉雅', badge: '喜', color: '#f86442' },
+  { id: 'youtube', name: 'YouTube', badge: '▶', color: '#ff0000' },
+  { id: 'kuaishou', name: '快手', badge: '快', color: '#ff4906' },
+  { id: 'xiaoyuzhou', name: '小宇宙', badge: '宇', color: '#3b82f6' },
+  { id: 'wechat_audio', name: '微信', badge: '微', color: '#07c160' },
+  { id: 'tiktok', name: 'TikTok', badge: '♪', color: '#111827' }
 ];
 
 // 3. 初始化
@@ -1975,6 +2007,14 @@ function updateLanguageDisplay() {
   if (isProjectEffectsModalOpen()) {
     renderProjectEffectsModal();
   }
+  const appsModal = document.getElementById('appsModalBackdrop');
+  if (appsModal && appsModal.classList.contains('active')) {
+    const title = document.getElementById('appsSheetTitle');
+    const sub = document.getElementById('appsSheetSubtitle');
+    if (title) title.textContent = dict[`apps_${curAppsType}_title`] || (curAppsType === 'notification' ? '生效的应用 (通知)' : '生效的应用 (音乐)');
+    if (sub) sub.textContent = dict[`apps_${curAppsType}_subtitle`] || (curAppsType === 'notification' ? '收到通知时氛围灯将闪烁提示' : '播放音乐时氛围灯将跟随节奏律动');
+    renderAppsList(curAppsType);
+  }
 }
 
 /**
@@ -2172,17 +2212,34 @@ function toggleAppsSheet(show) {
   if (el) el.classList.toggle('active', !!show);
 }
 
+function ensureMusicOtherAppsState(appState) {
+  if (!appState.items || typeof appState.items !== 'object') appState.items = {};
+  if (typeof appState.otherEnabled !== 'boolean') appState.otherEnabled = false;
+  if (!appState.otherItems || typeof appState.otherItems !== 'object') appState.otherItems = {};
+}
+
+function syncSelectAllAppsState(type) {
+  const apps = type === 'notification' ? NOTIFICATION_APPS : MUSIC_APPS;
+  const appState = state.effectiveApps[type];
+  ensureMusicOtherAppsState(appState);
+  let allChecked = apps.every(a => appState.items[a.id] !== false);
+  if (type === 'music' && appState.otherEnabled) {
+    allChecked = allChecked && MUSIC_OTHER_INSTALLED_APPS.every(a => appState.otherItems[a.id] === true);
+  }
+  appState.all = allChecked;
+  const allSw = document.getElementById('switch_apps_select_all');
+  if (allSw) allSw.checked = allChecked;
+}
+
 function renderAppsList(type) {
   const container = document.getElementById('appsListContainer');
   if (!container) return;
+  const dict = I18N_LOCALES[state.lang] || I18N_LOCALES['zh-CN'];
   const apps = type === 'notification' ? NOTIFICATION_APPS : MUSIC_APPS;
   const appState = state.effectiveApps[type];
+  ensureMusicOtherAppsState(appState);
 
-  // 同步全选开关
-  const allSw = document.getElementById('switch_apps_select_all');
-  if (allSw) allSw.checked = appState.all;
-
-  container.innerHTML = apps.map(app => {
+  let html = apps.map(app => {
     const isChecked = appState.items[app.id] !== false;
     return `
       <div class="app-item-row">
@@ -2197,27 +2254,104 @@ function renderAppsList(type) {
       </div>
     `;
   }).join('');
+
+  if (type === 'music') {
+    const otherTitle = dict.apps_other_title || '其他';
+    const otherSubtitle = dict.apps_other_subtitle || '开启后可选择手机中已下载的其他应用';
+    const installedSectionTitle = dict.apps_installed_section || '手机中已下载的应用';
+    html += `
+      <div class="app-item-row app-other-toggle-row">
+        <div class="app-item-left">
+          <div class="app-icon-badge" style="background-color: #64748b;">···</div>
+          <div class="app-name-group">
+            <span class="app-name">${otherTitle}</span>
+            <span class="app-sub-desc">${otherSubtitle}</span>
+          </div>
+        </div>
+        <label class="switch-toggle">
+          <input type="checkbox" id="switch_app_music_other" ${appState.otherEnabled ? 'checked' : ''} onchange="toggleMusicOtherApps(this.checked)">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    `;
+
+    if (appState.otherEnabled) {
+      const otherItemsHtml = MUSIC_OTHER_INSTALLED_APPS.map(app => {
+        const isChecked = appState.otherItems[app.id] === true;
+        return `
+          <div class="app-item-row">
+            <div class="app-item-left">
+              <div class="app-icon-badge" style="background-color: ${app.color};">${app.badge}</div>
+              <span class="app-name">${app.name}</span>
+            </div>
+            <label class="switch-toggle">
+              <input type="checkbox" id="switch_other_app_${app.id}" ${isChecked ? 'checked' : ''} onchange="toggleOtherAppItem('${app.id}', this.checked)">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        `;
+      }).join('');
+
+      html += `
+        <div class="other-apps-section" id="musicOtherAppsSection">
+          <div class="other-apps-section-title">${installedSectionTitle}</div>
+          ${otherItemsHtml}
+        </div>
+      `;
+    }
+  }
+
+  container.innerHTML = html;
+  syncSelectAllAppsState(type);
 }
 
 function toggleAppItem(type, appId, checked) {
-  state.effectiveApps[type].items[appId] = checked;
-  const apps = type === 'notification' ? NOTIFICATION_APPS : MUSIC_APPS;
-  const allChecked = apps.every(a => state.effectiveApps[type].items[a.id] !== false);
-  state.effectiveApps[type].all = allChecked;
-  const allSw = document.getElementById('switch_apps_select_all');
-  if (allSw) allSw.checked = allChecked;
+  const appState = state.effectiveApps[type];
+  ensureMusicOtherAppsState(appState);
+  appState.items[appId] = checked;
+  syncSelectAllAppsState(type);
+  saveCurrentProjectScenes();
+}
+
+function toggleMusicOtherApps(checked) {
+  const appState = state.effectiveApps.music;
+  ensureMusicOtherAppsState(appState);
+  appState.otherEnabled = !!checked;
+  renderAppsList('music');
+  saveCurrentProjectScenes();
+  if (appState.otherEnabled) {
+    requestAnimationFrame(() => {
+      document.getElementById('musicOtherAppsSection')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
+}
+
+function toggleOtherAppItem(appId, checked) {
+  const appState = state.effectiveApps.music;
+  ensureMusicOtherAppsState(appState);
+  appState.otherItems[appId] = !!checked;
+  syncSelectAllAppsState('music');
   saveCurrentProjectScenes();
 }
 
 function toggleAllApps(checked) {
   const type = curAppsType;
-  state.effectiveApps[type].all = checked;
+  const appState = state.effectiveApps[type];
+  ensureMusicOtherAppsState(appState);
   const apps = type === 'notification' ? NOTIFICATION_APPS : MUSIC_APPS;
   apps.forEach(a => {
-    state.effectiveApps[type].items[a.id] = checked;
+    appState.items[a.id] = checked;
     const sw = document.getElementById(`switch_app_${a.id}`);
     if (sw) sw.checked = checked;
   });
+  if (type === 'music' && appState.otherEnabled) {
+    MUSIC_OTHER_INSTALLED_APPS.forEach(a => {
+      appState.otherItems[a.id] = checked;
+      const sw = document.getElementById(`switch_other_app_${a.id}`);
+      if (sw) sw.checked = checked;
+    });
+  }
+  syncSelectAllAppsState(type);
   saveCurrentProjectScenes();
 }
 
@@ -2803,6 +2937,14 @@ function refreshAllScenesUI() {
   syncHomeControlsState();
   if (isProjectEffectsModalOpen()) {
     renderProjectEffectsModal();
+  }
+  const appsModal = document.getElementById('appsModalBackdrop');
+  if (appsModal && appsModal.classList.contains('active')) {
+    const title = document.getElementById('appsSheetTitle');
+    const sub = document.getElementById('appsSheetSubtitle');
+    if (title) title.textContent = dict[`apps_${curAppsType}_title`] || (curAppsType === 'notification' ? '生效的应用 (通知)' : '生效的应用 (音乐)');
+    if (sub) sub.textContent = dict[`apps_${curAppsType}_subtitle`] || (curAppsType === 'notification' ? '收到通知时氛围灯将闪烁提示' : '播放音乐时氛围灯将跟随节奏律动');
+    renderAppsList(curAppsType);
   }
 }
 

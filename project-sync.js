@@ -114,7 +114,7 @@ const projectSync = (() => {
   }
 
   async function loadLocalPublishedSnapshot() {
-    const response = await fetch('./published-snapshot.json?v=20261210_intranet', { cache: 'no-cache' });
+    const response = await fetch('./published-snapshot.json?v=20261217_active_time_0700', { cache: 'no-cache' });
     if (!response.ok) throw new Error('local snapshot unavailable');
     return response.json();
   }

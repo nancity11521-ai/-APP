@@ -826,7 +826,7 @@ const state = {
   scenes: JSON.parse(JSON.stringify(DEFAULT_PROJECT_SCENES['GQ5023'])),
   schedule: {
     mode: 'scheduled',
-    startTime: '14:26',
+    startTime: '07:00',
     endTime: '23:00'
   },
   effectiveApps: {
@@ -3181,11 +3181,16 @@ function initProjectSystem() {
         if (Number.isFinite(preferences.brightness)) state.globalBrightness = preferences.brightness;
         if (preferences.effectiveApps) state.effectiveApps = preferences.effectiveApps;
         if (preferences.schedule) {
-          state.schedule = { ...state.schedule, ...preferences.schedule };
+          const nextSchedule = { ...state.schedule, ...preferences.schedule };
+          if (nextSchedule.startTime === '14:26' && nextSchedule.endTime === '23:00') {
+            nextSchedule.startTime = '07:00';
+          }
+          state.schedule = nextSchedule;
           for (const type of ['start', 'end']) {
             document.getElementById(`input_${type}_time`).value = state.schedule[`${type}Time`];
             document.getElementById(`text_${type}_time`).textContent = state.schedule[`${type}Time`];
           }
+          updateActiveTimeSummary();
         }
       }
     }

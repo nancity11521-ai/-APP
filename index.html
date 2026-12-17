@@ -233,7 +233,7 @@
             <div class="setting-row clickable" onclick="handleActiveTimeRowClick()">
               <span class="setting-label" data-i18n="active_time">启用时段</span>
               <div class="row-meta">
-                <span class="row-status" id="homeActiveTimeSummary">14:26 - 23:00</span>
+                <span class="row-status" id="homeActiveTimeSummary">07:00 - 23:00</span>
                 <svg class="row-chevron" width="8" height="15" viewBox="0 0 8 15" fill="none">
                   <path d="M 1.5 1.5 L 6.5 7.5 L 1.5 13.5" stroke="#c2c2c2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
@@ -1083,12 +1083,12 @@
           <div class="setting-row clickable" onclick="triggerTimeEdit('start')">
             <span class="setting-label" data-i18n="time_start">开始</span>
             <div class="row-meta">
-              <span class="row-status time-val" id="text_start_time">14:26</span>
+              <span class="row-status time-val" id="text_start_time">07:00</span>
               <svg class="row-chevron" width="8" height="15" viewBox="0 0 8 15" fill="none">
                 <path d="M 1.5 1.5 L 6.5 7.5 L 1.5 13.5" stroke="#c2c2c2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </div>
-            <input type="time" id="input_start_time" value="14:26" class="hidden-time-input" onchange="updateScheduledTime('start', this.value)">
+            <input type="time" id="input_start_time" value="07:00" class="hidden-time-input" onchange="updateScheduledTime('start', this.value)">
           </div>
           <div class="setting-divider"></div>
           <div class="setting-row clickable" onclick="triggerTimeEdit('end')">
@@ -1214,7 +1214,7 @@
       </div>
     </form>
   </dialog>
-  <script src="./project-sync.js?v=20261210_intranet"></script>
-  <script src="./app.js?v=20261217_music_other_apps"></script>
+  <script src="./project-sync.js?v=20261217_active_time_0700"></script>
+  <script src="./app.js?v=20261217_active_time_0700"></script>
 </body>
 </html>
